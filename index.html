@@ -988,6 +988,12 @@ async function fbDisconnect() {
 }
 
 async function fbAutoConnect() {
+  // 1. Check URL hash first (highest priority, lets a single bookmark work on any browser/device)
+  const fromHash = readUrlHashAuth();
+  if (fromHash && fromHash.config && fromHash.syncId) {
+    localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(fromHash.config));
+    localStorage.setItem(FB_SYNCID_KEY, fromHash.syncId);
+  }
   const cfg = localStorage.getItem(FB_CONFIG_KEY);
   const sid = localStorage.getItem(FB_SYNCID_KEY);
   if (!cfg || !sid) return;
@@ -996,6 +1002,42 @@ async function fbAutoConnect() {
     await fbConnectInternal(config, sid, false);
   } catch (e) {
     console.warn('Firebase auto-connect failed', e);
+  }
+}
+
+function readUrlHashAuth() {
+  try {
+    const hash = window.location.hash.slice(1);
+    if (!hash) return null;
+    const params = new URLSearchParams(hash);
+    const cfgB64 = params.get('cfg');
+    if (!cfgB64) return null;
+    const decoded = JSON.parse(atob(cfgB64.replace(/-/g, '+').replace(/_/g, '/')));
+    if (decoded && decoded.config && decoded.syncId) return decoded;
+  } catch (e) { console.warn('hash auth parse failed', e); }
+  return null;
+}
+
+function generateShareableUrl() {
+  const cfg = localStorage.getItem(FB_CONFIG_KEY);
+  const sid = localStorage.getItem(FB_SYNCID_KEY);
+  if (!cfg || !sid) return null;
+  try {
+    const payload = { config: JSON.parse(cfg), syncId: sid };
+    const b64 = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_');
+    const base = window.location.origin + window.location.pathname;
+    return base + '#cfg=' + b64;
+  } catch (e) { return null; }
+}
+
+async function copyShareableUrl() {
+  const url = generateShareableUrl();
+  if (!url) { alert('Connect first.'); return; }
+  try {
+    await navigator.clipboard.writeText(url);
+    alert('Auto-connect URL copied to clipboard.\n\nBookmark it on every device — opening it will sign in to Firebase automatically with your config + sync ID.\n\nKeep it private (anyone with this URL can read/write your planner data).');
+  } catch (e) {
+    prompt('Copy this URL and bookmark it on every device:', url);
   }
 }
 
@@ -1021,7 +1063,13 @@ function renderFbControls() {
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Last sync: ${last}</div>
       ${errLine}
-      <button class="btn btn-danger" onclick="fbDisconnect()">Disconnect</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="copyShareableUrl()">📎 Copy auto-connect URL</button>
+        <button class="btn btn-danger" onclick="fbDisconnect()">Disconnect</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;">
+        <b>Cross-device shortcut:</b> click <b>Copy auto-connect URL</b>, then bookmark that URL on every device. Opening it on any browser auto-signs in to Firebase using these credentials — no need to paste the config and sync ID again. Treat that URL like a password.
+      </p>
     `;
   } else {
     if (inline) inline.textContent = fbConnecting ? 'Connecting…' : 'Not connected';
