@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revision Planner</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f7f5;
+  --panel: #ffffff;
+  --panel-2: #fafaf8;
+  --border: #e6e4df;
+  --text: #1a1a1a;
+  --muted: #6b6b6b;
+  --accent: #c87c4f;
+  --accent-2: #8b5a3c;
+  --green: #2d8a4e;
+  --amber: #d18b1e;
+  --red: #c44a3a;
+  --blue: #3a6dc4;
+  --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* Header */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.header-title { font-size: 18px; font-weight: 600; }
+.header-title .sub { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 8px; }
+.header-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+.stat-pill {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 84px;
+}
+.stat-pill .v { font-size: 18px; font-weight: 600; }
+.stat-pill .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.stat-pill.urgent .v { color: var(--red); }
+.stat-pill.warn .v { color: var(--amber); }
+.stat-pill.ok .v { color: var(--green); }
+
+/* Tabs */
+.tabs {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+.tab {
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* Content */
+.content { padding: 20px 24px; flex: 1; max-width: 1400px; margin: 0 auto; width: 100%; }
+.view { display: none; }
+.view.active { display: block; }
+
+/* Cards */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+.card-title { font-size: 15px; font-weight: 600; margin: 0 0 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-title .meta { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+/* Buttons */
+.btn {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+.btn:hover { background: var(--panel-2); border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-2); border-color: var(--accent-2); color: white; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-icon { padding: 6px 8px; }
+.btn-danger { color: var(--red); }
+.btn-danger:hover { background: #fbe9e6; border-color: var(--red); }
+.btn-success { color: var(--green); }
+.btn-success:hover { background: #e8f5ec; border-color: var(--green); }
+
+/* Form elements */
+.input, .select, .textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background: var(--panel);
+  color: var(--text);
+}
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(200,124,79,0.12); }
+.textarea { min-height: 80px; resize: vertical; }
+.form-row { margin-bottom: 12px; }
+.form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+.form-grid { display: grid; gap: 12px; }
+.form-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+.form-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+/* Topic / revision cards */
+.topic-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: all 0.15s;
+}
+.topic-card:hover { border-color: var(--accent); }
+.topic-card.overdue { border-left: 3px solid var(--red); }
+.topic-card.due-today { border-left: 3px solid var(--amber); }
+.topic-card.upcoming { border-left: 3px solid var(--blue); }
+.topic-info { flex: 1; min-width: 0; }
+.topic-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+.topic-meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.topic-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.subject-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+.revision-progress {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.rev-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.rev-dot.done { background: var(--green); }
+.rev-dot.due { background: var(--amber); animation: pulse 2s infinite; }
+.rev-dot.overdue { background: var(--red); animation: pulse 1.5s infinite; }
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Subject cards */
+.subject-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.subject-header {
+  padding: 12px 16px;
+  background: var(--panel-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+.subject-header:hover { background: #f0eee9; }
+.subject-header.open { border-bottom-color: var(--border); }
+.subject-name { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.subject-color { width: 12px; height: 12px; border-radius: 3px; }
+.subject-stats { font-size: 12px; color: var(--muted); }
+.subject-body { padding: 12px 16px; display: none; }
+.subject-card.open .subject-body { display: block; }
+.subject-card.open .subject-header .chev { transform: rotate(90deg); }
+.chev { transition: transform 0.2s; display: inline-block; }
+
+/* Modal */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--panel);
+  border-radius: var(--radius);
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-head h3 { margin: 0; font-size: 16px; }
+.modal-body { padding: 20px; }
+.modal-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.close { border: none; background: transparent; font-size: 22px; cursor: pointer; color: var(--muted); padding: 0; line-height: 1; }
+
+/* Sync status */
+.sync-status { font-size: 11px; }
+.sync-status .badge { cursor: default; }
+.sync-status .badge.clickable { cursor: pointer; }
+.sync-status .badge.clickable:hover { filter: brightness(0.95); }
+.sync-info-box {
+  background: #eef4f9;
+  border: 1px solid #c5d4e3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #2a4a6e;
+}
+
+/* Confidence */
+.conf-row { display: flex; gap: 6px; margin-top: 6px; }
+.conf-btn {
+  flex: 1;
+  padding: 10px 4px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  text-align: center;
+}
+.conf-btn:hover { background: var(--panel-2); }
+.conf-btn[data-conf="1"]:hover { background: #fbe9e6; border-color: var(--red); }
+.conf-btn[data-conf="2"]:hover { background: #fceee6; border-color: #e07a3b; }
+.conf-btn[data-conf="3"]:hover { background: #fdf6e0; border-color: var(--amber); }
+.conf-btn[data-conf="4"]:hover { background: #ecf3e6; border-color: #6a9a3a; }
+.conf-btn[data-conf="5"]:hover { background: #e8f5ec; border-color: var(--green); }
+
+/* Heatmap */
+.heatmap { display: flex; gap: 2px; overflow-x: auto; padding: 8px 0; }
+.heatmap-month { display: flex; flex-direction: column; gap: 2px; }
+.heatmap-cell {
+  width: 11px; height: 11px;
+  border-radius: 2px;
+  background: #ebe9e3;
+}
+.heatmap-cell.l1 { background: #f4e0d2; }
+.heatmap-cell.l2 { background: #e8b88f; }
+.heatmap-cell.l3 { background: #d18b56; }
+.heatmap-cell.l4 { background: var(--accent); }
+.heatmap-cell.l5 { background: var(--accent-2); }
+.heatmap-cell.today { outline: 2px solid var(--text); outline-offset: 1px; }
+
+/* Stats grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.kpi .v { font-size: 24px; font-weight: 700; }
+.kpi .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 4px; }
+.kpi .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Practice log */
+.log-row {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.log-row:last-child { border-bottom: none; }
+.log-info { flex: 1; min-width: 0; }
+.log-title { font-weight: 500; font-size: 13px; }
+.log-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.empty .big { font-size: 30px; margin-bottom: 8px; }
+
+/* Filters */
+.filter-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.search { flex: 1; min-width: 200px; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.badge.red { background: #fbe9e6; color: var(--red); border-color: #e8c4be; }
+.badge.amber { background: #fdf6e0; color: var(--amber); border-color: #e8d8a8; }
+.badge.green { background: #e8f5ec; color: var(--green); border-color: #b8d8c0; }
+.badge.blue { background: #e6eef9; color: var(--blue); border-color: #b8c8e6; }
+
+/* Phase bar */
+.phase-bar {
+  background: linear-gradient(135deg, #fdf3e8, #f9e6d2);
+  border: 1px solid #f0d4b6;
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phase-bar.mains { background: linear-gradient(135deg, #f3edf9, #e8dff5); border-color: #d4c4e6; }
+.phase-bar.final { background: linear-gradient(135deg, #f9e8e6, #f5d5d0); border-color: #e6b8b0; }
+.phase-icon { font-size: 22px; }
+.phase-text { flex: 1; }
+.phase-text .t { font-weight: 600; font-size: 13px; }
+.phase-text .s { font-size: 12px; color: var(--muted); }
+
+@media (max-width: 700px) {
+  .header { padding: 12px; }
+  .content { padding: 16px 12px; }
+  .form-grid.cols-2, .form-grid.cols-3 { grid-template-columns: 1fr; }
+  .header-stats { width: 100%; justify-content: flex-start; overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="header">
+  <div class="header-title">
+    Revision Planner <span class="sub" id="examLabel">UPSC CSE</span>
+    <div class="sync-status" id="syncStatus" style="margin-top: 4px;"></div>
+  </div>
+  <div class="header-stats" id="headerStats"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-view="today">Today</button>
+  <button class="tab" data-view="topics">Topics</button>
+  <button class="tab" data-view="answers">Answer Writing</button>
+  <button class="tab" data-view="mcq">MCQ / Quiz</button>
+  <button class="tab" data-view="calendar">Calendar</button>
+  <button class="tab" data-view="stats">Stats</button>
+  <button class="tab" data-view="settings">Settings</button>
+</div>
+
+<div class="content">
+
+<!-- TODAY VIEW -->
+<div class="view active" id="view-today">
+  <div id="phaseBar"></div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Quick add topic
+      <span class="meta">Log a topic you just finished studying</span>
+    </h3>
+    <div class="form-grid cols-3">
+      <div class="form-row">
+        <label>Subject</label>
+        <select class="select" id="qa-subject"></select>
+      </div>
+      <div class="form-row">
+        <label>Topic name</label>
+        <input class="input" id="qa-name" placeholder="e.g. Fundamental Rights - Art 14-18">
+      </div>
+      <div class="form-row">
+        <label>Completed on</label>
+        <input class="input" type="date" id="qa-date">
+      </div>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="btn btn-primary" onclick="quickAddTopic()">Add topic</button>
+      <button class="btn btn-sm" onclick="openModal('topic')">Add with notes &amp; difficulty</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Today's revisions
+      <span class="meta" id="today-count"></span>
+    </h3>
+    <div id="today-list"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Quick log practice
+      <span class="meta">Track today's MCQ &amp; answer writing</span>
+    </h3>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="btn" onclick="openModal('answer')">Log answer writing</button>
+      <button class="btn" onclick="openModal('mcq')">Log MCQ session</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Coming up next 7 days
+      <span class="meta" id="upcoming-count"></span>
+    </h3>
+    <div id="upcoming-list"></div>
+  </div>
+</div>
+
+<!-- TOPICS VIEW -->
+<div class="view" id="view-topics">
+  <div class="filter-row">
+    <input class="input search" id="topicSearch" placeholder="Search topics..." oninput="renderTopics()">
+    <select class="select" id="topicSubjectFilter" onchange="renderTopics()" style="max-width: 200px;">
+      <option value="">All subjects</option>
+    </select>
+    <select class="select" id="topicStatusFilter" onchange="renderTopics()" style="max-width: 200px;">
+      <option value="">All statuses</option>
+      <option value="overdue">Overdue revisions</option>
+      <option value="due">Due today</option>
+      <option value="upcoming">Upcoming</option>
+      <option value="completed">Cycle complete</option>
+      <option value="weak">Weak (low confidence)</option>
+    </select>
+    <button class="btn btn-primary" onclick="openModal('topic')">+ Add topic</button>
+  </div>
+  <div id="topics-list"></div>
+</div>
+
+<!-- ANSWER WRITING VIEW -->
+<div class="view" id="view-answers">
+  <div class="stats-grid" id="answer-kpis"></div>
+  <div class="card">
+    <h3 class="card-title">
+      Answer writing log
+      <button class="btn btn-primary btn-sm" onclick="openModal('answer')">+ New entry</button>
+    </h3>
+    <div id="answers-list"></div>
+  </div>
+</div>
+
+<!-- MCQ VIEW -->
+<div class="view" id="view-mcq">
+  <div class="stats-grid" id="mcq-kpis"></div>
+  <div class="card">
+    <h3 class="card-title">
+      MCQ practice log
+      <button class="btn btn-primary btn-sm" onclick="openModal('mcq')">+ New session</button>
+    </h3>
+    <div id="mcq-list"></div>
+  </div>
+</div>
+
+<!-- CALENDAR VIEW -->
+<div class="view" id="view-calendar">
+  <div class="card">
+    <h3 class="card-title">
+      Activity heatmap
+      <span class="meta">Each square = one day; darker = more activity</span>
+    </h3>
+    <div class="heatmap" id="heatmap"></div>
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted);">
+      Less
+      <span class="heatmap-cell"></span>
+      <span class="heatmap-cell l1"></span>
+      <span class="heatmap-cell l2"></span>
+      <span class="heatmap-cell l3"></span>
+      <span class="heatmap-cell l4"></span>
+      <span class="heatmap-cell l5"></span>
+      More
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Upcoming revisions (next 30 days)</h3>
+    <div id="calendar-upcoming"></div>
+  </div>
+</div>
+
+<!-- STATS VIEW -->
+<div class="view" id="view-stats">
+  <div class="stats-grid" id="overall-kpis"></div>
+  <div class="card">
+    <h3 class="card-title">Coverage by subject</h3>
+    <div id="subject-coverage"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">
+      Weak topics
+      <span class="meta">Avg confidence below 3 across last 2 revisions</span>
+    </h3>
+    <div id="weak-topics"></div>
+  </div>
+</div>
+
+<!-- SETTINGS VIEW -->
+<div class="view" id="view-settings">
+  <div class="card">
+    <h3 class="card-title">Exam dates</h3>
+    <div class="form-grid cols-2">
+      <div class="form-row">
+        <label>Prelims date</label>
+        <input class="input" type="date" id="setting-prelims">
+      </div>
+      <div class="form-row">
+        <label>Mains start date</label>
+        <input class="input" type="date" id="setting-mains">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Exam name / attempt label</label>
+      <input class="input" id="setting-examname" placeholder="UPSC CSE 2027">
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Subjects
+      <button class="btn btn-sm" onclick="openModal('subject')">+ Add subject</button>
+    </h3>
+    <div id="subjects-list-settings"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Spaced repetition intervals</h3>
+    <p style="margin: 0 0 8px 0; color: var(--muted); font-size: 12px;">Days between revisions. Confidence rating after each revision adjusts the next interval (low confidence shrinks it, high confidence stretches it).</p>
+    <div class="form-row">
+      <label>Default intervals (days, comma-separated)</label>
+      <input class="input" id="setting-intervals" placeholder="1, 3, 7, 15, 30, 60, 90">
+    </div>
+    <button class="btn btn-primary" onclick="saveIntervals()">Save intervals</button>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      Real-time cloud sync (Firebase)
+      <span class="meta" id="fbStatusInline"></span>
+    </h3>
+    <div class="sync-info-box" id="fbSetupHelp">
+      <b>One-time Firebase setup (~5 min):</b><br>
+      1. Open <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> → <b>Add project</b> → name it (e.g. "revision-planner"). Disable Analytics if you want.<br>
+      2. In the project, click <b>Build → Firestore Database</b> → <b>Create database</b> → start in <b>test mode</b> (you can tighten rules later) → pick a region close to you.<br>
+      3. Click <b>Build → Authentication</b> → <b>Get started</b> → enable <b>Anonymous</b> sign-in.<br>
+      4. Click the gear icon → <b>Project settings</b> → scroll to <b>Your apps</b> → click <b>&lt;/&gt; Web</b> → register an app (any nickname). Skip Firebase Hosting for now.<br>
+      5. Copy the <code>firebaseConfig = {...}</code> object that appears and paste it into the box below.<br>
+      6. Pick a sync ID (or click <b>Generate</b>) — same sync ID on every device shares the same data.<br>
+      <i style="opacity:0.8;">After 30 days, test mode rules expire. Replace the rule with: <code>allow read, write: if request.auth != null;</code> in Firestore → Rules.</i>
+    </div>
+    <div id="fbControls"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">
+      File sync (alternate, no signup)
+      <span class="meta" id="syncSupport"></span>
+    </h3>
+    <div class="sync-info-box" id="syncSetupHelp">
+      <b>One-time setup for cross-device sync:</b><br>
+      1. Install <a href="https://www.google.com/drive/download/" target="_blank" rel="noopener">Google Drive desktop</a> (or Dropbox / OneDrive / iCloud Drive — any cloud-synced folder works).<br>
+      2. Click <b>Connect to file</b> below and either pick an existing planner JSON or save a new one inside your Google Drive folder (e.g. <code>Drive/RevisionPlanner/data.json</code>).<br>
+      3. The page will auto-save to that file on every change. Drive syncs the file to the cloud + your other devices.<br>
+      4. On a new device: open the planner HTML, click <b>Connect to file</b>, and pick the same JSON from your synced Drive folder.<br>
+      <i style="opacity:0.8;">Works in Chrome, Edge, Brave, Opera (desktop). Firefox/Safari users: keep using manual export below.</i>
+    </div>
+    <div id="syncControls"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Backup &amp; restore</h3>
+    <p style="margin: 0 0 12px 0; color: var(--muted); font-size: 12px;">Your data lives in this browser only. Export regularly to back up — especially before clearing browser data or switching devices.</p>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="btn" onclick="exportData()">Export JSON</button>
+      <label class="btn" style="cursor: pointer;">
+        Import JSON
+        <input type="file" accept="application/json" onchange="importData(event)" style="display:none;">
+      </label>
+      <button class="btn btn-danger" onclick="clearAllData()">Reset all data</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Add</h3>
+      <button class="close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ========== STATE ==========
+const STORAGE_KEY = 'revisionPlanner_v1';
+let state = loadState();
+
+function defaultState() {
+  return {
+    exam: {
+      name: 'UPSC CSE 2027',
+      prelimsDate: '2027-05-30',
+      mainsDate: '2027-09-15'
+    },
+    subjects: [
+      { id: 's1', name: 'Polity & Constitution', color: '#3a6dc4', paper: 'GS2', isCurrent: false },
+      { id: 's2', name: 'Modern History', color: '#c44a3a', paper: 'GS1', isCurrent: false },
+      { id: 's3', name: 'Ancient & Medieval History', color: '#8b5a3c', paper: 'GS1', isCurrent: false },
+      { id: 's4', name: 'Geography', color: '#2d8a4e', paper: 'GS1', isCurrent: false },
+      { id: 's5', name: 'Indian Society & Heritage', color: '#a05ec4', paper: 'GS1', isCurrent: false },
+      { id: 's6', name: 'Economy', color: '#d18b1e', paper: 'GS3', isCurrent: false },
+      { id: 's7', name: 'Environment & Ecology', color: '#3a8a6d', paper: 'GS3', isCurrent: false },
+      { id: 's8', name: 'Science & Technology', color: '#5e7ec8', paper: 'GS3', isCurrent: false },
+      { id: 's9', name: 'Internal Security & Disaster Mgmt', color: '#a04a3a', paper: 'GS3', isCurrent: false },
+      { id: 's10', name: 'Governance & Social Justice', color: '#4a8ac4', paper: 'GS2', isCurrent: false },
+      { id: 's11', name: 'International Relations', color: '#6da0c4', paper: 'GS2', isCurrent: false },
+      { id: 's12', name: 'Ethics (GS4)', color: '#9a5ec4', paper: 'GS4', isCurrent: false },
+      { id: 's13', name: 'Essay', color: '#c4824a', paper: 'Essay', isCurrent: false },
+      { id: 's14', name: 'CSAT', color: '#5a8a5e', paper: 'CSAT', isCurrent: false },
+      { id: 's15', name: 'Optional', color: '#c87c4f', paper: 'Optional', isCurrent: false },
+      { id: 's16', name: 'Current Affairs', color: '#d04a6e', paper: 'CA', isCurrent: true }
+    ],
+    topics: [],
+    answerLog: [],
+    mcqLog: [],
+    settings: {
+      intervals: [1, 3, 7, 15, 30, 60, 90],
+      currentAffairsIntervals: [1, 3, 7, 14, 21, 30],
+      lastActiveDate: null,
+      streak: 0
+    }
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const data = JSON.parse(raw);
+    const def = defaultState();
+    return { ...def, ...data, settings: { ...def.settings, ...(data.settings || {}) } };
+  } catch (e) { return defaultState(); }
+}
+
+function saveStateLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let saveFileTimer = null;
+let saveFbTimer = null;
+function saveState() {
+  // Update last-modified marker so remote-vs-local merges work
+  state.settings.lastUpdate = Date.now();
+  saveStateLocal();
+  if (fileHandle) {
+    clearTimeout(saveFileTimer);
+    saveFileTimer = setTimeout(() => saveToFile(), 400);
+  }
+  if (fbDocRef && !applyingRemote) {
+    clearTimeout(saveFbTimer);
+    saveFbTimer = setTimeout(() => fbWrite(), 400);
+  }
+}
+
+// ========== INDEXEDDB FOR FILE HANDLE ==========
+const IDB_NAME = 'revisionPlannerDB';
+const IDB_STORE = 'kv';
+
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbSet(key, val) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(val, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const r = tx.objectStore(IDB_STORE).get(key);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+// ========== FIREBASE SYNC ==========
+const FB_CONFIG_KEY = 'revisionPlanner_fbConfig';
+const FB_SYNCID_KEY = 'revisionPlanner_fbSyncId';
+let fbApp = null;
+let fbAuth = null;
+let fbDb = null;
+let fbDocRef = null;
+let fbUnsubscribe = null;
+let fbConnected = false;
+let fbConnecting = false;
+let fbError = null;
+let fbLastSync = null;
+let applyingRemote = false;
+
+function fbAvailable() { return typeof firebase !== 'undefined' && firebase.initializeApp; }
+
+// ------- Lazy CDN loader with fallback -------
+const FB_VERSION = '10.13.2';
+const FB_CDNS = [
+  `https://www.gstatic.com/firebasejs/${FB_VERSION}`,
+  `https://cdn.jsdelivr.net/npm/firebase@${FB_VERSION}/compat`,
+  `https://unpkg.com/firebase@${FB_VERSION}/compat`
+];
+const FB_MODULES = ['app', 'auth', 'firestore'];
+
+function loadOneScript(url) {
+  return new Promise((resolve, reject) => {
+    if ([...document.scripts].some(s => s.src === url)) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = url;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Network error or blocked: ' + url));
+    document.head.appendChild(s);
+  });
+}
+
+// Try a single CDN's full set of modules
+async function tryLoadFromCdn(base) {
+  for (const m of FB_MODULES) {
+    // gstatic uses firebase-{module}-compat.js, jsdelivr/unpkg npm package uses {module}/dist/index.cjs.js
+    let url;
+    if (base.includes('gstatic.com')) {
+      url = `${base}/firebase-${m}-compat.js`;
+    } else {
+      // npm-style: firebase/compat/{module}/dist/index.cjs.js (browser-friendly bundle)
+      url = `${base}/${m}/dist/index.cjs.js`;
+    }
+    await loadOneScript(url);
+  }
+}
+
+async function ensureFirebaseLoaded() {
+  if (fbAvailable()) return;
+  let lastErr = null;
+  for (const base of FB_CDNS) {
+    try {
+      await tryLoadFromCdn(base);
+      if (fbAvailable()) return;
+    } catch (e) {
+      lastErr = e;
+      console.warn('CDN failed:', base, e.message);
+    }
+  }
+  throw new Error(
+    'Firebase libraries could not load from any CDN.\n\n' +
+    'Most common causes:\n' +
+    '• Ad blocker / privacy extension (uBlock, Privacy Badger, Brave Shields, Ghostery) blocking gstatic.com or jsdelivr.net — try disabling on this page\n' +
+    '• Corporate / school / public-WiFi firewall blocking CDN domains — try a different network or hotspot\n' +
+    '• Browser tracking-protection set to Strict — switch to Standard for this site\n' +
+    '• Offline / no internet at the moment\n\n' +
+    'Last error: ' + (lastErr ? lastErr.message : 'unknown')
+  );
+}
+
+function parseFbConfig(raw) {
+  let s = (raw || '').trim();
+  // Strip "const firebaseConfig = " or similar
+  s = s.replace(/^(const|let|var)\s+\w+\s*=\s*/, '');
+  s = s.replace(/;\s*$/, '');
+  // Eval as JS object literal (it's not strict JSON since keys often unquoted)
+  try {
+    const obj = (new Function('return (' + s + ')'))();
+    if (!obj || typeof obj !== 'object') throw new Error('not an object');
+    return obj;
+  } catch (e) {
+    throw new Error('Could not parse config — paste the entire firebaseConfig = {...} block');
+  }
+}
+
+function genSyncId() {
+  // 20-char random ID, easy to copy
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < 20; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+async function fbConnectFromUI() {
+  const configRaw = document.getElementById('fb-config').value;
+  const syncId = (document.getElementById('fb-syncid').value || '').trim();
+  if (!configRaw.trim()) { alert('Paste your Firebase config first.'); return; }
+  if (!syncId || syncId.length < 8) { alert('Sync ID must be at least 8 characters. Click Generate for a strong one.'); return; }
+  let config;
+  try { config = parseFbConfig(configRaw); }
+  catch (e) { alert(e.message); return; }
+  if (!config.apiKey || !config.projectId) { alert('Config seems incomplete — make sure apiKey and projectId are present.'); return; }
+  await fbConnectInternal(config, syncId, true);
+}
+
+async function fbConnectInternal(config, syncId, isInitial) {
+  if (fbConnecting) return;
+  fbConnecting = true;
+  fbError = null;
+  renderFbControls();
+  try {
+    await ensureFirebaseLoaded();
+    if (firebase.apps.length === 0) {
+      fbApp = firebase.initializeApp(config);
+    } else {
+      fbApp = firebase.app();
+    }
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    // Enable offline persistence (best-effort)
+    try { await fbDb.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* already enabled or unsupported */ }
+    // Sign in anonymously
+    if (!fbAuth.currentUser) await fbAuth.signInAnonymously();
+
+    fbDocRef = fbDb.collection('planners').doc(syncId);
+
+    fbUnsubscribe = fbDocRef.onSnapshot(snap => {
+      if (snap.metadata.hasPendingWrites) return; // ignore our own pending writes
+      if (!snap.exists) {
+        // First time — push current local state up
+        if (state.topics.length || state.answerLog.length || state.mcqLog.length) fbWrite();
+        return;
+      }
+      const remote = snap.data();
+      if (!remote || !remote.data) return;
+      const remoteUpdate = remote.data?.settings?.lastUpdate || 0;
+      const localUpdate = state.settings?.lastUpdate || 0;
+      if (remoteUpdate > localUpdate) {
+        applyingRemote = true;
+        try {
+          state = {
+            ...defaultState(),
+            ...remote.data,
+            settings: { ...defaultState().settings, ...(remote.data.settings || {}) }
+          };
+          saveStateLocal();
+          renderAll();
+        } finally {
+          applyingRemote = false;
+        }
+      }
+      fbLastSync = new Date();
+      updateSyncStatus();
+      renderFbControls();
+    }, err => {
+      fbError = err.message;
+      console.error('Firestore snapshot error', err);
+      updateSyncStatus();
+      renderFbControls();
+    });
+
+    localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(config));
+    localStorage.setItem(FB_SYNCID_KEY, syncId);
+    fbConnected = true;
+    fbConnecting = false;
+    updateSyncStatus();
+    renderFbControls();
+    if (isInitial) alert('Connected. Use this sync ID on your other devices to share data: ' + syncId);
+  } catch (e) {
+    fbError = e.message;
+    fbConnecting = false;
+    fbConnected = false;
+    updateSyncStatus();
+    renderFbControls();
+    alert('Firebase connect failed: ' + e.message);
+  }
+}
+
+async function fbWrite() {
+  if (!fbDocRef || applyingRemote) return;
+  try {
+    await fbDocRef.set({
+      data: state,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    fbLastSync = new Date();
+    fbError = null;
+    updateSyncStatus();
+  } catch (e) {
+    fbError = e.message;
+    console.error('Firestore write failed', e);
+    updateSyncStatus();
+  }
+}
+
+async function fbDisconnect() {
+  if (!confirm('Stop syncing to Firebase? Local data stays.')) return;
+  if (fbUnsubscribe) { try { fbUnsubscribe(); } catch (e) {} }
+  if (fbAuth) { try { await fbAuth.signOut(); } catch (e) {} }
+  fbApp = null; fbAuth = null; fbDb = null; fbDocRef = null; fbUnsubscribe = null;
+  fbConnected = false; fbLastSync = null; fbError = null;
+  localStorage.removeItem(FB_CONFIG_KEY);
+  localStorage.removeItem(FB_SYNCID_KEY);
+  updateSyncStatus();
+  renderFbControls();
+}
+
+async function fbAutoConnect() {
+  const cfg = localStorage.getItem(FB_CONFIG_KEY);
+  const sid = localStorage.getItem(FB_SYNCID_KEY);
+  if (!cfg || !sid) return;
+  try {
+    const config = JSON.parse(cfg);
+    await fbConnectInternal(config, sid, false);
+  } catch (e) {
+    console.warn('Firebase auto-connect failed', e);
+  }
+}
+
+function renderFbControls() {
+  const el = document.getElementById('fbControls');
+  const inline = document.getElementById('fbStatusInline');
+  const help = document.getElementById('fbSetupHelp');
+  if (!el) return;
+
+  if (fbConnected) {
+    if (inline) inline.textContent = 'Connected';
+    if (help) help.style.display = 'none';
+    const syncId = localStorage.getItem(FB_SYNCID_KEY) || '';
+    const last = fbLastSync ? fbLastSync.toLocaleString() : 'Never';
+    const errLine = fbError ? `<div style="color:var(--red);font-size:12px;margin-top:6px;">${escapeHtml(fbError)}</div>` : '';
+    el.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Sync ID (use the same on every device)</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="input" id="fb-syncid-readonly" value="${escapeHtml(syncId)}" readonly style="font-family:monospace;">
+          <button class="btn btn-sm" onclick="navigator.clipboard.writeText('${syncId}'); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy',1500);">Copy</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Last sync: ${last}</div>
+      ${errLine}
+      <button class="btn btn-danger" onclick="fbDisconnect()">Disconnect</button>
+    `;
+  } else {
+    if (inline) inline.textContent = fbConnecting ? 'Connecting…' : 'Not connected';
+    if (help) help.style.display = '';
+    const savedSyncId = localStorage.getItem(FB_SYNCID_KEY) || '';
+    el.innerHTML = `
+      <div class="form-row">
+        <label>Firebase config (paste the firebaseConfig object from your Firebase project)</label>
+        <textarea class="textarea" id="fb-config" placeholder="const firebaseConfig = {
+  apiKey: '...',
+  authDomain: '...',
+  projectId: '...',
+  ...
+};" style="font-family:monospace;font-size:12px;min-height:140px;"></textarea>
+      </div>
+      <div class="form-row">
+        <label>Sync ID (any string ≥ 8 chars — use the same on all your devices)</label>
+        <div style="display:flex;gap:6px;">
+          <input class="input" id="fb-syncid" value="${escapeHtml(savedSyncId)}" placeholder="e.g. manoj-upsc-2027">
+          <button class="btn" onclick="document.getElementById('fb-syncid').value=genSyncId()">Generate</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="fbConnectFromUI()" ${fbConnecting ? 'disabled' : ''}>${fbConnecting ? 'Connecting…' : 'Connect to Firebase'}</button>
+      ${fbError ? `<div style="color:var(--red);font-size:12px;margin-top:8px;">${escapeHtml(fbError)}</div>` : ''}
+    `;
+  }
+}
+
+// ========== FILE SYNC ==========
+let fileHandle = null;
+let lastSyncTime = null;
+let syncError = null;
+
+function fsApiSupported() { return 'showSaveFilePicker' in window && 'showOpenFilePicker' in window; }
+
+async function tryRestoreFileSync() {
+  if (!fsApiSupported()) return;
+  try {
+    const handle = await idbGet('fileHandle');
+    if (!handle) return;
+    fileHandle = handle;
+    const perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      await loadFromFile();
+    }
+  } catch (e) {
+    console.warn('Restore sync failed', e);
+  }
+}
+
+async function connectFile(mode) {
+  if (!fsApiSupported()) {
+    alert('Your browser does not support direct-file sync. Try Chrome, Edge, Brave, or Opera on desktop. For Firefox/Safari, use the manual Export/Import below.');
+    return;
+  }
+  try {
+    let handle;
+    if (mode === 'open') {
+      [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Revision Planner data', accept: { 'application/json': ['.json'] } }]
+      });
+    } else {
+      handle = await window.showSaveFilePicker({
+        suggestedName: 'revision-planner.json',
+        types: [{ description: 'Revision Planner data', accept: { 'application/json': ['.json'] } }]
+      });
+    }
+    fileHandle = handle;
+    await idbSet('fileHandle', handle);
+
+    // Read existing content; if it's a valid planner backup, load it
+    const file = await handle.getFile();
+    const text = await file.text();
+    if (text.trim()) {
+      try {
+        const data = JSON.parse(text);
+        if (data.subjects && data.topics) {
+          if (state.topics.length > 0 && !confirm('The selected file contains existing planner data. Load it (will replace current local data)? Click Cancel to overwrite the file with current local data instead.')) {
+            await saveToFile();
+          } else {
+            state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...(data.settings || {}) } };
+            saveStateLocal();
+            renderAll();
+          }
+        } else {
+          await saveToFile();
+        }
+      } catch (e) {
+        if (confirm('Selected file is not valid JSON. Overwrite it with current planner data?')) {
+          await saveToFile();
+        } else {
+          fileHandle = null;
+          await idbDel('fileHandle');
+        }
+      }
+    } else {
+      await saveToFile();
+    }
+    updateSyncStatus();
+    renderSyncControls();
+  } catch (e) {
+    if (e.name !== 'AbortError') alert('Could not connect: ' + e.message);
+  }
+}
+
+async function disconnectFile() {
+  if (!confirm('Stop auto-syncing to the file? Your local data stays. (You can reconnect anytime.)')) return;
+  fileHandle = null;
+  await idbDel('fileHandle');
+  lastSyncTime = null;
+  syncError = null;
+  updateSyncStatus();
+  renderSyncControls();
+}
+
+async function saveToFile() {
+  if (!fileHandle) return;
+  try {
+    const perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') {
+      syncError = 'permission';
+      updateSyncStatus();
+      return;
+    }
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(state, null, 2));
+    await writable.close();
+    lastSyncTime = new Date();
+    syncError = null;
+    updateSyncStatus();
+  } catch (e) {
+    syncError = e.message;
+    console.error('File save failed', e);
+    updateSyncStatus();
+  }
+}
+
+async function loadFromFile() {
+  if (!fileHandle) return;
+  try {
+    const file = await fileHandle.getFile();
+    const text = await file.text();
+    if (!text.trim()) return;
+    const data = JSON.parse(text);
+    if (data.subjects && data.topics) {
+      state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...(data.settings || {}) } };
+      saveStateLocal();
+      renderAll();
+      lastSyncTime = new Date();
+    }
+  } catch (e) {
+    console.error('File load failed', e);
+  }
+}
+
+async function reconnectPermission() {
+  if (!fileHandle) return;
+  try {
+    const perm = await fileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      syncError = null;
+      await loadFromFile();
+      await saveToFile();
+      updateSyncStatus();
+      renderSyncControls();
+    }
+  } catch (e) {
+    alert('Could not reconnect: ' + e.message);
+  }
+}
+
+async function syncNow() {
+  if (!fileHandle) return;
+  await loadFromFile();
+  await saveToFile();
+  alert('Synced.');
+}
+
+function updateSyncStatus() {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+
+  // Firebase takes priority if active
+  if (fbConnected) {
+    const time = fbLastSync ? fbLastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+    el.innerHTML = `<span class="badge green">☁ Firebase live · ${time}</span>`;
+    return;
+  }
+  if (fbConnecting) {
+    el.innerHTML = `<span class="badge amber">☁ Connecting to Firebase…</span>`;
+    return;
+  }
+
+  // File sync fallback
+  if (fsApiSupported() && fileHandle) {
+    fileHandle.queryPermission({ mode: 'readwrite' }).then(p => {
+      if (p === 'granted') {
+        const time = lastSyncTime ? lastSyncTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+        const name = escapeHtml(fileHandle.name || 'file');
+        el.innerHTML = `<span class="badge green">⟳ File synced · ${name} · ${time}</span>`;
+      } else {
+        el.innerHTML = `<span class="badge amber clickable" onclick="reconnectPermission()">⚠ Click to reconnect file</span>`;
+      }
+    });
+    return;
+  }
+
+  el.innerHTML = '<span class="badge">Local only · <a href="#" onclick="document.querySelector(\'.tab[data-view=settings]\').click(); return false;" style="color:inherit;">set up sync</a></span>';
+}
+
+function renderSyncControls() {
+  const el = document.getElementById('syncControls');
+  const help = document.getElementById('syncSetupHelp');
+  const support = document.getElementById('syncSupport');
+  if (!el) return;
+
+  if (!fsApiSupported()) {
+    support.textContent = 'Not supported in this browser';
+    el.innerHTML = '<div class="empty" style="padding:16px;">Direct file sync needs Chrome, Edge, Brave, or Opera on desktop. Use manual Export/Import below in the meantime.</div>';
+    if (help) help.style.display = 'none';
+    return;
+  }
+  support.textContent = '';
+
+  if (!fileHandle) {
+    if (help) help.style.display = '';
+    el.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="connectFile('save')">Connect — create new file</button>
+        <button class="btn" onclick="connectFile('open')">Connect — pick existing file</button>
+      </div>
+    `;
+  } else {
+    if (help) help.style.display = 'none';
+    fileHandle.queryPermission({ mode: 'readwrite' }).then(p => {
+      const status = p === 'granted'
+        ? `<span class="badge green">Active</span>`
+        : `<span class="badge amber clickable" onclick="reconnectPermission()">Permission needed — click to reconnect</span>`;
+      const last = lastSyncTime ? `Last sync: ${lastSyncTime.toLocaleString()}` : 'Not synced yet';
+      const err = syncError && syncError !== 'permission' ? `<div style="color:var(--red);font-size:12px;margin-top:4px;">Last error: ${escapeHtml(syncError)}</div>` : '';
+      el.innerHTML = `
+        <div style="margin-bottom:10px;">
+          <div style="font-weight:600;">${escapeHtml(fileHandle.name)}</div>
+          <div style="font-size:12px;color:var(--muted);">${last} · ${status}</div>
+          ${err}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="syncNow()">Sync now</button>
+          <button class="btn btn-danger" onclick="disconnectFile()">Disconnect</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-top:10px;">
+          <b>Tip:</b> if Drive shows a sync conflict (you edited on two devices simultaneously), open both versions and pick the one with the most recent changes — the planner can't merge automatically.
+        </p>
+      `;
+    });
+  }
+}
+
+// ========== UTILITIES ==========
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function dateAdd(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function daysBetween(a, b) {
+  const da = new Date(a + 'T00:00:00');
+  const db = new Date(b + 'T00:00:00');
+  return Math.round((db - da) / 86400000);
+}
+function fmtDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+function relDate(dateStr) {
+  const days = daysBetween(todayStr(), dateStr);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  if (days > 1 && days < 14) return `in ${days} days`;
+  if (days < -1 && days > -14) return `${-days} days ago`;
+  return fmtDate(dateStr);
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+function getSubject(id) { return state.subjects.find(s => s.id === id); }
+
+// ========== SPACED REPETITION ==========
+function getIntervalsFor(topic) {
+  const sub = getSubject(topic.subjectId);
+  return sub && sub.isCurrent ? state.settings.currentAffairsIntervals : state.settings.intervals;
+}
+
+function nextRevisionDate(topic) {
+  const intervals = getIntervalsFor(topic);
+  const reviewsDone = topic.revisions.length;
+  if (reviewsDone >= intervals.length) return null; // cycle complete
+
+  const baseDate = reviewsDone === 0 ? topic.completedDate : topic.revisions[reviewsDone - 1].date;
+  let interval = intervals[reviewsDone];
+
+  // adjust by last confidence
+  if (reviewsDone > 0) {
+    const lastConf = topic.revisions[reviewsDone - 1].confidence;
+    if (lastConf <= 2) interval = Math.max(1, Math.round(interval * 0.4));
+    else if (lastConf === 3) interval = Math.round(interval * 0.7);
+    else if (lastConf === 5) interval = Math.round(interval * 1.3);
+  }
+  return dateAdd(baseDate, interval);
+}
+
+function topicStatus(topic) {
+  const next = nextRevisionDate(topic);
+  if (!next) return { status: 'completed', date: null };
+  const diff = daysBetween(todayStr(), next);
+  if (diff < 0) return { status: 'overdue', date: next, daysLate: -diff };
+  if (diff === 0) return { status: 'due', date: next };
+  return { status: 'upcoming', date: next, daysAway: diff };
+}
+
+function avgConfidence(topic) {
+  if (!topic.revisions.length) return null;
+  const sum = topic.revisions.reduce((a, r) => a + r.confidence, 0);
+  return sum / topic.revisions.length;
+}
+
+// ========== TABS ==========
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('view-' + t.dataset.view).classList.add('active');
+    renderAll();
+  };
+});
+
+// ========== HEADER STATS ==========
+function renderHeader() {
+  const el = document.getElementById('headerStats');
+  const today = todayStr();
+  const overdue = state.topics.filter(t => topicStatus(t).status === 'overdue').length;
+  const due = state.topics.filter(t => topicStatus(t).status === 'due').length;
+
+  let prelimsHtml = '', mainsHtml = '';
+  if (state.exam.prelimsDate) {
+    const dp = daysBetween(today, state.exam.prelimsDate);
+    const cls = dp < 30 ? 'urgent' : dp < 90 ? 'warn' : 'ok';
+    prelimsHtml = `<div class="stat-pill ${cls}"><div class="v">${dp >= 0 ? dp : '—'}</div><div class="l">Days to Prelims</div></div>`;
+  }
+  if (state.exam.mainsDate) {
+    const dm = daysBetween(today, state.exam.mainsDate);
+    const cls = dm < 60 ? 'urgent' : dm < 180 ? 'warn' : 'ok';
+    mainsHtml = `<div class="stat-pill ${cls}"><div class="v">${dm >= 0 ? dm : '—'}</div><div class="l">Days to Mains</div></div>`;
+  }
+
+  el.innerHTML = `
+    ${prelimsHtml}
+    ${mainsHtml}
+    <div class="stat-pill ${overdue > 0 ? 'urgent' : ''}"><div class="v">${overdue}</div><div class="l">Overdue</div></div>
+    <div class="stat-pill ${due > 0 ? 'warn' : ''}"><div class="v">${due}</div><div class="l">Due today</div></div>
+    <div class="stat-pill ok"><div class="v">${state.settings.streak}</div><div class="l">Day streak</div></div>
+  `;
+  document.getElementById('examLabel').textContent = state.exam.name || 'Exam prep';
+}
+
+// ========== PHASE BAR ==========
+function renderPhaseBar() {
+  const el = document.getElementById('phaseBar');
+  if (!state.exam.prelimsDate && !state.exam.mainsDate) { el.innerHTML = ''; return; }
+  const today = todayStr();
+  const dp = state.exam.prelimsDate ? daysBetween(today, state.exam.prelimsDate) : null;
+  const dm = state.exam.mainsDate ? daysBetween(today, state.exam.mainsDate) : null;
+
+  let cls = '', icon = '', title = '', sub = '';
+
+  if (dp !== null && dp >= 0 && dp < 14) {
+    cls = 'final'; icon = '🔥';
+    title = `Prelims in ${dp} day${dp === 1 ? '' : 's'} — final stretch`;
+    sub = 'Daily MCQs, revise weak topics, no new chapters. Cram-friendly mode.';
+  } else if (dp !== null && dp >= 0 && dp < 60) {
+    cls = ''; icon = '🎯';
+    title = `Prelims in ${dp} days — Prelims-focused phase`;
+    sub = 'Lean into MCQ practice, full-length tests, and rapid factual revision.';
+  } else if (dm !== null && dm >= 0 && dm < 60 && dp !== null && dp < 0) {
+    cls = 'mains'; icon = '✍️';
+    title = `Mains in ${dm} days — Mains-focused phase`;
+    sub = 'Answer writing daily, essay practice 2x/week, optional + ethics deep dive.';
+  } else if (dm !== null && dm >= 0 && dm < 30 && dp !== null && dp < 0) {
+    cls = 'final'; icon = '🔥';
+    title = `Mains in ${dm} days — final stretch`;
+    sub = 'Revise notes, mock answer writing, refine vocabulary and structure.';
+  } else {
+    cls = ''; icon = '📚';
+    title = 'Foundation phase — build the base';
+    sub = 'New topics + spaced revisions + steady current affairs. Compounding wins this exam.';
+  }
+
+  el.innerHTML = `
+    <div class="phase-bar ${cls}">
+      <div class="phase-icon">${icon}</div>
+      <div class="phase-text">
+        <div class="t">${title}</div>
+        <div class="s">${sub}</div>
+      </div>
+    </div>
+  `;
+}
+
+// ========== TODAY VIEW ==========
+function renderToday() {
+  // Quick add subject options
+  const qaSel = document.getElementById('qa-subject');
+  qaSel.innerHTML = state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  if (!document.getElementById('qa-date').value) document.getElementById('qa-date').value = todayStr();
+
+  // Today's list
+  const today = todayStr();
+  const overdue = state.topics
+    .map(t => ({ t, st: topicStatus(t) }))
+    .filter(x => x.st.status === 'overdue')
+    .sort((a, b) => a.st.date.localeCompare(b.st.date));
+  const dueToday = state.topics
+    .map(t => ({ t, st: topicStatus(t) }))
+    .filter(x => x.st.status === 'due');
+
+  const list = [...overdue, ...dueToday];
+  document.getElementById('today-count').textContent =
+    list.length === 0 ? 'all clear' : `${list.length} item${list.length === 1 ? '' : 's'}`;
+
+  const el = document.getElementById('today-list');
+  if (list.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="big">✨</div>Caught up. Add a new topic or take a breather.</div>';
+  } else {
+    el.innerHTML = list.map(({ t, st }) => topicCardHtml(t, st)).join('');
+  }
+
+  // Upcoming
+  const upcoming = state.topics
+    .map(t => ({ t, st: topicStatus(t) }))
+    .filter(x => x.st.status === 'upcoming' && x.st.daysAway <= 7)
+    .sort((a, b) => a.st.date.localeCompare(b.st.date));
+  document.getElementById('upcoming-count').textContent =
+    upcoming.length === 0 ? '—' : `${upcoming.length} item${upcoming.length === 1 ? '' : 's'}`;
+  const upEl = document.getElementById('upcoming-list');
+  if (upcoming.length === 0) {
+    upEl.innerHTML = '<div class="empty">Nothing scheduled in the next week.</div>';
+  } else {
+    upEl.innerHTML = upcoming.map(({ t, st }) => topicCardHtml(t, st)).join('');
+  }
+}
+
+function topicCardHtml(topic, st) {
+  const sub = getSubject(topic.subjectId);
+  const intervals = getIntervalsFor(topic);
+  const dotsHtml = intervals.map((_, i) => {
+    let cls = '';
+    if (i < topic.revisions.length) cls = 'done';
+    else if (i === topic.revisions.length) {
+      if (st.status === 'overdue') cls = 'overdue';
+      else if (st.status === 'due') cls = 'due';
+    }
+    return `<span class="rev-dot ${cls}"></span>`;
+  }).join('');
+
+  let statusBadge = '';
+  if (st.status === 'overdue') statusBadge = `<span class="badge red">${st.daysLate}d overdue</span>`;
+  else if (st.status === 'due') statusBadge = `<span class="badge amber">due today</span>`;
+  else if (st.status === 'upcoming') statusBadge = `<span class="badge blue">${relDate(st.date)}</span>`;
+  else statusBadge = `<span class="badge green">cycle complete</span>`;
+
+  const conf = avgConfidence(topic);
+  const confBadge = conf !== null ? `<span class="badge ${conf < 3 ? 'red' : conf >= 4 ? 'green' : 'amber'}">conf ${conf.toFixed(1)}/5</span>` : '';
+
+  return `
+    <div class="topic-card ${st.status}">
+      <div class="topic-info">
+        <div class="topic-name">${escapeHtml(topic.name)}</div>
+        <div class="topic-meta">
+          <span class="subject-tag" style="background: ${sub.color}1a; border-color: ${sub.color}55;">${sub.name}</span>
+          <span class="revision-progress">${dotsHtml} ${topic.revisions.length}/${intervals.length}</span>
+          ${statusBadge}
+          ${confBadge}
+          ${topic.difficulty ? `<span class="badge">${'★'.repeat(topic.difficulty)}</span>` : ''}
+        </div>
+      </div>
+      <div class="topic-actions">
+        ${(st.status === 'overdue' || st.status === 'due') ? `<button class="btn btn-sm btn-success" onclick="markRevised('${topic.id}')">Revise</button>` : ''}
+        <button class="btn btn-sm btn-icon" onclick="openTopicDetail('${topic.id}')" title="Details">⋯</button>
+      </div>
+    </div>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ========== TOPICS VIEW ==========
+function renderTopicFilters() {
+  const sf = document.getElementById('topicSubjectFilter');
+  const cur = sf.value;
+  sf.innerHTML = '<option value="">All subjects</option>' + state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  sf.value = cur;
+}
+
+function renderTopics() {
+  renderTopicFilters();
+  const search = (document.getElementById('topicSearch').value || '').toLowerCase();
+  const subFilter = document.getElementById('topicSubjectFilter').value;
+  const statusFilter = document.getElementById('topicStatusFilter').value;
+
+  // Group by subject
+  const subjectMap = {};
+  state.subjects.forEach(s => subjectMap[s.id] = []);
+
+  state.topics.forEach(t => {
+    if (search && !t.name.toLowerCase().includes(search)) return;
+    if (subFilter && t.subjectId !== subFilter) return;
+    const st = topicStatus(t);
+    if (statusFilter === 'weak') {
+      const c = avgConfidence(t);
+      if (c === null || c >= 3) return;
+    } else if (statusFilter && st.status !== statusFilter) return;
+    if (!subjectMap[t.subjectId]) subjectMap[t.subjectId] = [];
+    subjectMap[t.subjectId].push({ t, st });
+  });
+
+  const el = document.getElementById('topics-list');
+  let html = '';
+  let totalShown = 0;
+  state.subjects.forEach(s => {
+    const items = subjectMap[s.id] || [];
+    if (items.length === 0 && (subFilter || search || statusFilter)) return;
+    totalShown += items.length;
+    items.sort((a, b) => {
+      const order = { overdue: 0, due: 1, upcoming: 2, completed: 3 };
+      const oa = order[a.st.status], ob = order[b.st.status];
+      if (oa !== ob) return oa - ob;
+      if (a.st.date && b.st.date) return a.st.date.localeCompare(b.st.date);
+      return 0;
+    });
+    const overdueN = items.filter(x => x.st.status === 'overdue').length;
+    const dueN = items.filter(x => x.st.status === 'due').length;
+    const subjectStats = `${items.length} topic${items.length === 1 ? '' : 's'}` +
+      (overdueN ? ` · <span style="color:var(--red)">${overdueN} overdue</span>` : '') +
+      (dueN ? ` · <span style="color:var(--amber)">${dueN} due</span>` : '');
+
+    html += `
+      <div class="subject-card open">
+        <div class="subject-header open" onclick="this.parentElement.classList.toggle('open')">
+          <div class="subject-name">
+            <span class="subject-color" style="background:${s.color}"></span>
+            <span class="chev">▸</span>
+            ${s.name} <span class="badge">${s.paper}</span>
+          </div>
+          <div class="subject-stats">${subjectStats}</div>
+        </div>
+        <div class="subject-body">
+          ${items.length === 0 ? '<div class="empty">No topics yet — add one with the button above.</div>' :
+            items.map(({ t, st }) => topicCardHtml(t, st)).join('')}
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalShown === 0 && state.topics.length === 0) {
+    html = '<div class="empty"><div class="big">📚</div>No topics yet. Add your first topic to start the spaced revision cycle.</div>';
+  } else if (totalShown === 0) {
+    html = '<div class="empty">No matches for current filters.</div>';
+  }
+
+  el.innerHTML = html;
+}
+
+// ========== TOPIC ACTIONS ==========
+function quickAddTopic() {
+  const subjectId = document.getElementById('qa-subject').value;
+  const name = document.getElementById('qa-name').value.trim();
+  const date = document.getElementById('qa-date').value || todayStr();
+  if (!name) { alert('Topic name required'); return; }
+  state.topics.push({
+    id: uid(),
+    subjectId,
+    name,
+    completedDate: date,
+    addedDate: todayStr(),
+    revisions: [],
+    notes: '',
+    difficulty: 0
+  });
+  document.getElementById('qa-name').value = '';
+  saveState();
+  renderAll();
+}
+
+function markRevised(topicId) {
+  // Open confidence modal
+  const t = state.topics.find(x => x.id === topicId);
+  if (!t) return;
+  openConfidenceModal(t);
+}
+
+function openConfidenceModal(topic) {
+  document.getElementById('modal-title').textContent = `Mark revised: ${topic.name}`;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>How well did you recall it?</label>
+      <div class="conf-row">
+        <button class="conf-btn" data-conf="1" onclick="confirmRevised('${topic.id}', 1)">😵<br>Forgot</button>
+        <button class="conf-btn" data-conf="2" onclick="confirmRevised('${topic.id}', 2)">😬<br>Vague</button>
+        <button class="conf-btn" data-conf="3" onclick="confirmRevised('${topic.id}', 3)">🙂<br>OK</button>
+        <button class="conf-btn" data-conf="4" onclick="confirmRevised('${topic.id}', 4)">😎<br>Good</button>
+        <button class="conf-btn" data-conf="5" onclick="confirmRevised('${topic.id}', 5)">🚀<br>Solid</button>
+      </div>
+      <p style="margin-top: 12px; color: var(--muted); font-size: 12px;">Low scores re-schedule sooner. High scores stretch the next interval.</p>
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `<button class="btn" onclick="closeModal()">Cancel</button>`;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function confirmRevised(topicId, conf) {
+  const t = state.topics.find(x => x.id === topicId);
+  if (!t) return;
+  t.revisions.push({ date: todayStr(), confidence: conf });
+  bumpStreak();
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+function bumpStreak() {
+  const today = todayStr();
+  const last = state.settings.lastActiveDate;
+  if (last === today) return; // already counted today
+  const d = last ? daysBetween(last, today) : null;
+  if (d === 1) state.settings.streak += 1;
+  else state.settings.streak = 1;
+  state.settings.lastActiveDate = today;
+}
+
+function openTopicDetail(topicId) {
+  const t = state.topics.find(x => x.id === topicId);
+  if (!t) return;
+  const sub = getSubject(t.subjectId);
+  const intervals = getIntervalsFor(t);
+  const st = topicStatus(t);
+  const conf = avgConfidence(t);
+
+  let revHtml = '<p style="color:var(--muted);font-size:12px;">No revisions yet.</p>';
+  if (t.revisions.length) {
+    revHtml = '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px 4px;">#</th><th style="text-align:left;padding:6px 4px;">Date</th><th style="text-align:left;padding:6px 4px;">Confidence</th></tr></thead><tbody>' +
+      t.revisions.map((r, i) => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px 4px;">${i+1}</td><td style="padding:6px 4px;">${fmtDate(r.date)}</td><td style="padding:6px 4px;">${'★'.repeat(r.confidence)}${'☆'.repeat(5-r.confidence)}</td></tr>`).join('') +
+      '</tbody></table>';
+  }
+
+  document.getElementById('modal-title').textContent = t.name;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>Subject</label>
+      <div><span class="subject-tag" style="background: ${sub.color}1a; border-color: ${sub.color}55;">${sub.name}</span> <span class="badge">${sub.paper}</span></div>
+    </div>
+    <div class="form-grid cols-2">
+      <div class="form-row">
+        <label>Completed on</label>
+        <div>${fmtDate(t.completedDate)}</div>
+      </div>
+      <div class="form-row">
+        <label>Next revision</label>
+        <div>${st.date ? fmtDate(st.date) + ' (' + relDate(st.date) + ')' : 'cycle complete ✓'}</div>
+      </div>
+    </div>
+    <div class="form-grid cols-2">
+      <div class="form-row">
+        <label>Difficulty</label>
+        <select class="select" id="td-difficulty">
+          <option value="0" ${!t.difficulty ? 'selected' : ''}>—</option>
+          <option value="1" ${t.difficulty === 1 ? 'selected' : ''}>★ Easy</option>
+          <option value="2" ${t.difficulty === 2 ? 'selected' : ''}>★★ Medium</option>
+          <option value="3" ${t.difficulty === 3 ? 'selected' : ''}>★★★ Hard</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Avg confidence</label>
+        <div>${conf !== null ? conf.toFixed(2) + ' / 5' : '—'}</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Notes / key points</label>
+      <textarea class="textarea" id="td-notes" placeholder="Mnemonics, sources, weak sub-areas...">${escapeHtml(t.notes)}</textarea>
+    </div>
+    <div class="form-row">
+      <label>Revision history (${t.revisions.length}/${intervals.length})</label>
+      ${revHtml}
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `
+    <button class="btn btn-danger" onclick="deleteTopic('${t.id}')">Delete</button>
+    <div style="flex:1"></div>
+    ${(st.status === 'overdue' || st.status === 'due') ? `<button class="btn btn-success" onclick="closeModal();markRevised('${t.id}')">Mark revised</button>` : ''}
+    <button class="btn btn-primary" onclick="saveTopicDetail('${t.id}')">Save</button>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function saveTopicDetail(topicId) {
+  const t = state.topics.find(x => x.id === topicId);
+  if (!t) return;
+  t.notes = document.getElementById('td-notes').value;
+  t.difficulty = parseInt(document.getElementById('td-difficulty').value, 10) || 0;
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+function deleteTopic(topicId) {
+  if (!confirm('Delete this topic and all its revision history?')) return;
+  state.topics = state.topics.filter(t => t.id !== topicId);
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+// ========== ANSWER WRITING ==========
+function renderAnswers() {
+  const log = state.answerLog.slice().sort((a, b) => b.date.localeCompare(a.date));
+
+  // KPIs
+  const last7 = log.filter(x => daysBetween(x.date, todayStr()) <= 7);
+  const last30 = log.filter(x => daysBetween(x.date, todayStr()) <= 30);
+  const totalWords = log.reduce((s, x) => s + (x.words || 0), 0);
+  const avgRating = log.length ? (log.reduce((s, x) => s + (x.rating || 0), 0) / log.length).toFixed(1) : '—';
+
+  document.getElementById('answer-kpis').innerHTML = `
+    <div class="kpi"><div class="v">${log.length}</div><div class="l">Total answers</div></div>
+    <div class="kpi"><div class="v">${last7.length}</div><div class="l">Last 7 days</div></div>
+    <div class="kpi"><div class="v">${last30.length}</div><div class="l">Last 30 days</div></div>
+    <div class="kpi"><div class="v">${totalWords.toLocaleString()}</div><div class="l">Total words written</div></div>
+    <div class="kpi"><div class="v">${avgRating}</div><div class="l">Avg self-rating</div></div>
+  `;
+
+  const el = document.getElementById('answers-list');
+  if (log.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="big">✍️</div>Log your first answer-writing practice to start tracking.</div>';
+    return;
+  }
+  el.innerHTML = log.map(a => {
+    const sub = getSubject(a.subjectId) || { name: 'Unknown', color: '#999' };
+    return `
+      <div class="log-row">
+        <div class="log-info">
+          <div class="log-title">${escapeHtml(a.question || 'Practice answer')}</div>
+          <div class="log-meta">
+            <span class="subject-tag" style="background: ${sub.color}1a; border-color: ${sub.color}55;">${sub.name}</span>
+            ${fmtDate(a.date)} · ${a.minutes || '—'} min · ${a.words || '—'} words · ${a.rating ? '★'.repeat(a.rating) : '—'}
+            ${a.notes ? ' · ' + escapeHtml(a.notes).slice(0, 80) : ''}
+          </div>
+        </div>
+        <div class="topic-actions">
+          <button class="btn btn-sm btn-danger" onclick="deleteAnswer('${a.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function deleteAnswer(id) {
+  if (!confirm('Delete this entry?')) return;
+  state.answerLog = state.answerLog.filter(x => x.id !== id);
+  saveState();
+  renderAll();
+}
+
+// ========== MCQ ==========
+function renderMcq() {
+  const log = state.mcqLog.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const last7 = log.filter(x => daysBetween(x.date, todayStr()) <= 7);
+  const totalAttempted = log.reduce((s, x) => s + (x.total || 0), 0);
+  const totalCorrect = log.reduce((s, x) => s + (x.correct || 0), 0);
+  const accuracy = totalAttempted ? ((totalCorrect / totalAttempted) * 100).toFixed(1) + '%' : '—';
+
+  document.getElementById('mcq-kpis').innerHTML = `
+    <div class="kpi"><div class="v">${log.length}</div><div class="l">Sessions</div></div>
+    <div class="kpi"><div class="v">${totalAttempted}</div><div class="l">Total MCQs attempted</div></div>
+    <div class="kpi"><div class="v">${totalCorrect}</div><div class="l">Total correct</div></div>
+    <div class="kpi"><div class="v">${accuracy}</div><div class="l">Overall accuracy</div></div>
+    <div class="kpi"><div class="v">${last7.reduce((s,x)=>s+(x.total||0),0)}</div><div class="l">Last 7 days</div></div>
+  `;
+
+  const el = document.getElementById('mcq-list');
+  if (log.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="big">🎯</div>Log your first MCQ session — daily practice compounds fast.</div>';
+    return;
+  }
+  el.innerHTML = log.map(m => {
+    const sub = getSubject(m.subjectId) || { name: 'Mixed', color: '#999' };
+    const acc = m.total ? Math.round((m.correct / m.total) * 100) : 0;
+    return `
+      <div class="log-row">
+        <div class="log-info">
+          <div class="log-title">${escapeHtml(m.source || 'MCQ session')} — ${m.correct}/${m.total} (${acc}%)</div>
+          <div class="log-meta">
+            <span class="subject-tag" style="background: ${sub.color}1a; border-color: ${sub.color}55;">${sub.name}</span>
+            ${fmtDate(m.date)} ${m.notes ? ' · ' + escapeHtml(m.notes).slice(0, 80) : ''}
+          </div>
+        </div>
+        <div class="topic-actions">
+          <button class="btn btn-sm btn-danger" onclick="deleteMcq('${m.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function deleteMcq(id) {
+  if (!confirm('Delete this entry?')) return;
+  state.mcqLog = state.mcqLog.filter(x => x.id !== id);
+  saveState();
+  renderAll();
+}
+
+// ========== CALENDAR ==========
+function renderCalendar() {
+  // Heatmap: last 365 days
+  const today = new Date();
+  const start = new Date(today);
+  start.setDate(today.getDate() - 365);
+  // align to Sunday
+  while (start.getDay() !== 0) start.setDate(start.getDate() - 1);
+
+  const counts = {};
+  // Add revision activity
+  state.topics.forEach(t => {
+    t.revisions.forEach(r => {
+      counts[r.date] = (counts[r.date] || 0) + 1;
+    });
+    counts[t.completedDate] = (counts[t.completedDate] || 0) + 1;
+  });
+  state.answerLog.forEach(a => { counts[a.date] = (counts[a.date] || 0) + 1; });
+  state.mcqLog.forEach(m => { counts[m.date] = (counts[m.date] || 0) + 1; });
+
+  const todayKey = todayStr();
+  let html = '';
+  let curMonth = '';
+  let weekHtml = '';
+  for (let i = 0; i < 53 * 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    if (d > today) break;
+    const key = d.toISOString().slice(0, 10);
+    const c = counts[key] || 0;
+    let cls = 'heatmap-cell';
+    if (c >= 1 && c < 2) cls += ' l1';
+    else if (c >= 2 && c < 4) cls += ' l2';
+    else if (c >= 4 && c < 6) cls += ' l3';
+    else if (c >= 6 && c < 10) cls += ' l4';
+    else if (c >= 10) cls += ' l5';
+    if (key === todayKey) cls += ' today';
+    weekHtml += `<span class="${cls}" title="${fmtDate(key)}: ${c} action${c===1?'':'s'}"></span>`;
+    if (d.getDay() === 6) {
+      html += `<div class="heatmap-month">${weekHtml}</div>`;
+      weekHtml = '';
+    }
+  }
+  if (weekHtml) html += `<div class="heatmap-month">${weekHtml}</div>`;
+  document.getElementById('heatmap').innerHTML = html;
+
+  // Upcoming
+  const upcoming = state.topics
+    .map(t => ({ t, st: topicStatus(t) }))
+    .filter(x => x.st.status === 'upcoming' && x.st.daysAway <= 30)
+    .sort((a, b) => a.st.date.localeCompare(b.st.date));
+
+  // Group by date
+  const byDate = {};
+  upcoming.forEach(({ t, st }) => {
+    if (!byDate[st.date]) byDate[st.date] = [];
+    byDate[st.date].push({ t, st });
+  });
+
+  const upEl = document.getElementById('calendar-upcoming');
+  const dates = Object.keys(byDate).sort();
+  if (dates.length === 0) {
+    upEl.innerHTML = '<div class="empty">Nothing scheduled.</div>';
+  } else {
+    upEl.innerHTML = dates.map(d => `
+      <div style="margin-bottom: 14px;">
+        <div style="font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">
+          ${fmtDate(d)} · ${relDate(d)} · ${byDate[d].length} item${byDate[d].length === 1 ? '' : 's'}
+        </div>
+        ${byDate[d].map(({ t, st }) => topicCardHtml(t, st)).join('')}
+      </div>
+    `).join('');
+  }
+}
+
+// ========== STATS ==========
+function renderStats() {
+  const totalTopics = state.topics.length;
+  const cyclesDone = state.topics.filter(t => topicStatus(t).status === 'completed').length;
+  const totalRevisions = state.topics.reduce((s, t) => s + t.revisions.length, 0);
+  const overdue = state.topics.filter(t => topicStatus(t).status === 'overdue').length;
+
+  // Avg revisions per topic
+  const avgRev = totalTopics ? (totalRevisions / totalTopics).toFixed(1) : '—';
+
+  document.getElementById('overall-kpis').innerHTML = `
+    <div class="kpi"><div class="v">${totalTopics}</div><div class="l">Topics tracked</div></div>
+    <div class="kpi"><div class="v">${totalRevisions}</div><div class="l">Total revisions done</div></div>
+    <div class="kpi"><div class="v">${avgRev}</div><div class="l">Avg revisions per topic</div></div>
+    <div class="kpi"><div class="v">${cyclesDone}</div><div class="l">Full cycles complete</div></div>
+    <div class="kpi"><div class="v">${state.answerLog.length}</div><div class="l">Answers written</div></div>
+    <div class="kpi"><div class="v">${state.mcqLog.reduce((s,m)=>s+(m.total||0),0)}</div><div class="l">MCQs attempted</div></div>
+  `;
+
+  // Subject coverage
+  const cov = document.getElementById('subject-coverage');
+  cov.innerHTML = state.subjects.map(s => {
+    const subTopics = state.topics.filter(t => t.subjectId === s.id);
+    const done = subTopics.filter(t => topicStatus(t).status === 'completed').length;
+    const pct = subTopics.length ? Math.round((done / subTopics.length) * 100) : 0;
+    return `
+      <div style="margin-bottom: 10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span><span class="subject-color" style="display:inline-block;background:${s.color};margin-right:6px;"></span>${s.name}</span>
+          <span style="font-size:12px;color:var(--muted);">${subTopics.length} topic${subTopics.length===1?'':'s'} · ${done} cycle${done===1?'':'s'} done</span>
+        </div>
+        <div style="background:var(--panel-2);border-radius:4px;height:8px;overflow:hidden;border:1px solid var(--border);">
+          <div style="background:${s.color};height:100%;width:${pct}%;"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Weak topics
+  const weak = state.topics.filter(t => {
+    const c = avgConfidence(t);
+    return c !== null && c < 3 && t.revisions.length >= 1;
+  }).sort((a, b) => avgConfidence(a) - avgConfidence(b));
+
+  const weakEl = document.getElementById('weak-topics');
+  if (weak.length === 0) {
+    weakEl.innerHTML = '<div class="empty">No weak topics yet (or not enough revisions to tell). Keep going.</div>';
+  } else {
+    weakEl.innerHTML = weak.map(t => topicCardHtml(t, topicStatus(t))).join('');
+  }
+}
+
+// ========== SETTINGS ==========
+function renderSettings() {
+  document.getElementById('setting-prelims').value = state.exam.prelimsDate || '';
+  document.getElementById('setting-mains').value = state.exam.mainsDate || '';
+  document.getElementById('setting-examname').value = state.exam.name || '';
+  document.getElementById('setting-intervals').value = state.settings.intervals.join(', ');
+
+  const sl = document.getElementById('subjects-list-settings');
+  sl.innerHTML = state.subjects.map(s => `
+    <div class="topic-card">
+      <div class="topic-info">
+        <div class="topic-name"><span class="subject-color" style="display:inline-block;background:${s.color};margin-right:6px;"></span>${s.name} <span class="badge">${s.paper}</span> ${s.isCurrent ? '<span class="badge red">Current Affairs</span>' : ''}</div>
+        <div class="topic-meta">${state.topics.filter(t => t.subjectId === s.id).length} topic${state.topics.filter(t => t.subjectId === s.id).length === 1 ? '' : 's'}</div>
+      </div>
+      <div class="topic-actions">
+        <button class="btn btn-sm" onclick="editSubject('${s.id}')">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteSubject('${s.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function saveSettings() {
+  state.exam.prelimsDate = document.getElementById('setting-prelims').value;
+  state.exam.mainsDate = document.getElementById('setting-mains').value;
+  state.exam.name = document.getElementById('setting-examname').value;
+  saveState();
+  renderAll();
+}
+
+function saveIntervals() {
+  const raw = document.getElementById('setting-intervals').value;
+  const parsed = raw.split(',').map(x => parseInt(x.trim(), 10)).filter(x => !isNaN(x) && x > 0);
+  if (parsed.length === 0) { alert('Need at least one valid number'); return; }
+  state.settings.intervals = parsed;
+  saveState();
+  renderAll();
+  alert('Intervals saved');
+}
+
+function editSubject(id) {
+  const s = state.subjects.find(x => x.id === id);
+  if (!s) return;
+  openModal('subject', s);
+}
+
+function deleteSubject(id) {
+  const has = state.topics.some(t => t.subjectId === id);
+  if (has) { alert('This subject has topics. Move or delete those first.'); return; }
+  if (!confirm('Delete this subject?')) return;
+  state.subjects = state.subjects.filter(s => s.id !== id);
+  saveState();
+  renderAll();
+}
+
+// ========== MODAL DISPATCHER ==========
+function openModal(kind, data) {
+  if (kind === 'topic') openTopicModal(data);
+  else if (kind === 'answer') openAnswerModal();
+  else if (kind === 'mcq') openMcqModal();
+  else if (kind === 'subject') openSubjectModal(data);
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+function openTopicModal() {
+  document.getElementById('modal-title').textContent = 'New topic';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>Subject</label>
+      <select class="select" id="m-subject">${state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-row">
+      <label>Topic name</label>
+      <input class="input" id="m-name" placeholder="e.g. Mauryan Empire — Ashoka's Dhamma">
+    </div>
+    <div class="form-grid cols-2">
+      <div class="form-row">
+        <label>Completed date</label>
+        <input class="input" type="date" id="m-date" value="${todayStr()}">
+      </div>
+      <div class="form-row">
+        <label>Difficulty</label>
+        <select class="select" id="m-difficulty">
+          <option value="0">—</option>
+          <option value="1">★ Easy</option>
+          <option value="2">★★ Medium</option>
+          <option value="3">★★★ Hard</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Notes / key points</label>
+      <textarea class="textarea" id="m-notes" placeholder="Sources, key facts, mnemonics..."></textarea>
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="submitTopic()">Add topic</button>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function submitTopic() {
+  const name = document.getElementById('m-name').value.trim();
+  if (!name) { alert('Topic name required'); return; }
+  state.topics.push({
+    id: uid(),
+    subjectId: document.getElementById('m-subject').value,
+    name,
+    completedDate: document.getElementById('m-date').value || todayStr(),
+    addedDate: todayStr(),
+    revisions: [],
+    notes: document.getElementById('m-notes').value,
+    difficulty: parseInt(document.getElementById('m-difficulty').value, 10) || 0
+  });
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+function openAnswerModal() {
+  document.getElementById('modal-title').textContent = 'Log answer writing';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>Subject</label>
+      <select class="select" id="ans-subject">${state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-row">
+      <label>Question (or topic)</label>
+      <textarea class="textarea" id="ans-q" placeholder="e.g. Examine the role of Article 21 in expanding fundamental rights jurisprudence. (250 words)"></textarea>
+    </div>
+    <div class="form-grid cols-3">
+      <div class="form-row">
+        <label>Date</label>
+        <input class="input" type="date" id="ans-date" value="${todayStr()}">
+      </div>
+      <div class="form-row">
+        <label>Time taken (min)</label>
+        <input class="input" type="number" id="ans-min" placeholder="7">
+      </div>
+      <div class="form-row">
+        <label>Word count</label>
+        <input class="input" type="number" id="ans-words" placeholder="250">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Self-rating (1-5)</label>
+      <select class="select" id="ans-rating">
+        <option value="0">—</option>
+        <option value="1">★ Poor</option>
+        <option value="2">★★ Below avg</option>
+        <option value="3">★★★ Average</option>
+        <option value="4">★★★★ Good</option>
+        <option value="5">★★★★★ Excellent</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Notes / what to improve</label>
+      <textarea class="textarea" id="ans-notes" placeholder="Intro felt weak; missed Supreme Court case examples..."></textarea>
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="submitAnswer()">Save</button>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function submitAnswer() {
+  const q = document.getElementById('ans-q').value.trim();
+  if (!q) { alert('Question required'); return; }
+  state.answerLog.push({
+    id: uid(),
+    subjectId: document.getElementById('ans-subject').value,
+    question: q,
+    date: document.getElementById('ans-date').value || todayStr(),
+    minutes: parseInt(document.getElementById('ans-min').value, 10) || 0,
+    words: parseInt(document.getElementById('ans-words').value, 10) || 0,
+    rating: parseInt(document.getElementById('ans-rating').value, 10) || 0,
+    notes: document.getElementById('ans-notes').value
+  });
+  bumpStreak();
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+function openMcqModal() {
+  document.getElementById('modal-title').textContent = 'Log MCQ session';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>Subject (or Mixed)</label>
+      <select class="select" id="mcq-subject">
+        <option value="">Mixed / Full-length</option>
+        ${state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Source / test name</label>
+      <input class="input" id="mcq-source" placeholder="e.g. Vision IAS PT 365 Test 3">
+    </div>
+    <div class="form-grid cols-3">
+      <div class="form-row">
+        <label>Date</label>
+        <input class="input" type="date" id="mcq-date" value="${todayStr()}">
+      </div>
+      <div class="form-row">
+        <label>Total attempted</label>
+        <input class="input" type="number" id="mcq-total" placeholder="100">
+      </div>
+      <div class="form-row">
+        <label>Correct</label>
+        <input class="input" type="number" id="mcq-correct" placeholder="68">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Notes / weak areas</label>
+      <textarea class="textarea" id="mcq-notes" placeholder="Lost marks on environment dates and economic survey numbers..."></textarea>
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="submitMcq()">Save</button>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function submitMcq() {
+  const total = parseInt(document.getElementById('mcq-total').value, 10);
+  if (!total) { alert('Total required'); return; }
+  state.mcqLog.push({
+    id: uid(),
+    subjectId: document.getElementById('mcq-subject').value || null,
+    source: document.getElementById('mcq-source').value,
+    date: document.getElementById('mcq-date').value || todayStr(),
+    total,
+    correct: parseInt(document.getElementById('mcq-correct').value, 10) || 0,
+    notes: document.getElementById('mcq-notes').value
+  });
+  bumpStreak();
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+function openSubjectModal(existing) {
+  const isEdit = !!existing;
+  document.getElementById('modal-title').textContent = isEdit ? 'Edit subject' : 'Add subject';
+  document.getElementById('modal-body').innerHTML = `
+    <div class="form-row">
+      <label>Name</label>
+      <input class="input" id="sub-name" value="${escapeHtml(existing ? existing.name : '')}">
+    </div>
+    <div class="form-grid cols-2">
+      <div class="form-row">
+        <label>Paper / category</label>
+        <input class="input" id="sub-paper" placeholder="GS1 / GS2 / Optional / etc." value="${escapeHtml(existing ? existing.paper : '')}">
+      </div>
+      <div class="form-row">
+        <label>Color</label>
+        <input class="input" type="color" id="sub-color" value="${existing ? existing.color : '#c87c4f'}">
+      </div>
+    </div>
+    <div class="form-row">
+      <label><input type="checkbox" id="sub-current" ${existing && existing.isCurrent ? 'checked' : ''}> Current Affairs (uses tighter intervals)</label>
+    </div>
+  `;
+  document.getElementById('modal-foot').innerHTML = `
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="submitSubject(${isEdit ? `'${existing.id}'` : 'null'})">${isEdit ? 'Save' : 'Add'}</button>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function submitSubject(id) {
+  const name = document.getElementById('sub-name').value.trim();
+  if (!name) { alert('Name required'); return; }
+  if (id) {
+    const s = state.subjects.find(x => x.id === id);
+    s.name = name;
+    s.paper = document.getElementById('sub-paper').value;
+    s.color = document.getElementById('sub-color').value;
+    s.isCurrent = document.getElementById('sub-current').checked;
+  } else {
+    state.subjects.push({
+      id: uid(),
+      name,
+      paper: document.getElementById('sub-paper').value,
+      color: document.getElementById('sub-color').value,
+      isCurrent: document.getElementById('sub-current').checked
+    });
+  }
+  closeModal();
+  saveState();
+  renderAll();
+}
+
+// ========== EXPORT / IMPORT ==========
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `revision-planner-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.subjects || !data.topics) throw new Error('Bad format');
+      if (!confirm('This will replace ALL current data. Continue?')) return;
+      state = { ...defaultState(), ...data };
+      saveState();
+      renderAll();
+      alert('Data imported successfully');
+    } catch (err) {
+      alert('Could not parse file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function clearAllData() {
+  if (!confirm('PERMANENTLY delete all topics, revisions, and logs? This cannot be undone. Consider exporting first.')) return;
+  if (!confirm('Are you absolutely sure? Last chance.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = defaultState();
+  saveState();
+  renderAll();
+}
+
+// ========== STREAK CHECK ON LOAD ==========
+function checkStreakBreak() {
+  const last = state.settings.lastActiveDate;
+  if (!last) return;
+  const d = daysBetween(last, todayStr());
+  if (d > 1) state.settings.streak = 0;
+}
+
+// ========== RENDER ALL ==========
+function renderAll() {
+  renderHeader();
+  renderPhaseBar();
+  renderToday();
+  renderTopics();
+  renderAnswers();
+  renderMcq();
+  renderCalendar();
+  renderStats();
+  renderSettings();
+  renderSyncControls();
+  renderFbControls();
+  updateSyncStatus();
+}
+
+// init
+checkStreakBreak();
+saveStateLocal();
+renderAll();
+// Try to restore Firebase sync first (preferred), then file sync as fallback
+fbAutoConnect().then(() => {
+  if (!fbConnected) tryRestoreFileSync().then(() => { updateSyncStatus(); renderSyncControls(); });
+});
+
+// Refresh from file when user returns to tab (handles cross-device sync for file-mode)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && fileHandle && !fbConnected) loadFromFile();
+});
+</script>
+
+</body>
+</html>
